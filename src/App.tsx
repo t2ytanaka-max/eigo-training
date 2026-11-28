@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Header } from './components/Header';
+import { LevelSelector } from './components/LevelSelector';
 import { PracticeView } from './components/PracticeView';
 import { ProgressView } from './components/ProgressView';
 import { WordListView } from './components/WordListView';
-import { PHRASES } from './data/phrases';
+import { getPhrasesByLevel } from './data/phrases';
 import { useLearningProgress } from './hooks/useLearningProgress';
-import type { TabId } from './types';
+import type { LevelId, TabId } from './types';
 import { stopSpeech } from './utils/speech';
 
-/** 中学1年レベル 英会話トレーニングアプリのルートコンポーネント */
+/** Lv.1〜Lv.5 英会話ステップアップトレーニングアプリのルートコンポーネント */
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('practice');
   const {
@@ -18,6 +19,7 @@ export function App() {
     markMastered,
     markAgain,
     toggleMastered,
+    setSelectedLevel,
     setSpeechRate,
     toggleKatakana,
     resetProgress,
@@ -28,21 +30,43 @@ export function App() {
     setActiveTab(tab);
   };
 
+  const handleSelectLevel = (level: LevelId) => {
+    stopSpeech();
+    setSelectedLevel(level);
+  };
+
+  const currentLevelPhrases = getPhrasesByLevel(progress.selectedLevel);
+  const currentLevelMasteredCount = currentLevelPhrases.filter((phrase) =>
+    masteredSet.has(phrase.id),
+  ).length;
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Header
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
-        masteredCount={masteredSet.size}
-        totalCount={PHRASES.length}
+        selectedLevel={progress.selectedLevel}
+        levelMasteredCount={currentLevelMasteredCount}
+        levelTotalCount={currentLevelPhrases.length}
       />
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-5">
+        {activeTab !== 'progress' && (
+          <LevelSelector
+            selectedLevel={progress.selectedLevel}
+            masteredSet={masteredSet}
+            onSelectLevel={handleSelectLevel}
+          />
+        )}
+
         {activeTab === 'practice' && (
           <PracticeView
+            key={progress.selectedLevel}
+            selectedLevel={progress.selectedLevel}
             masteredSet={masteredSet}
             speechRate={progress.speechRate}
             showKatakana={progress.showKatakana}
+            onSelectLevel={handleSelectLevel}
             onMarkMastered={markMastered}
             onMarkAgain={markAgain}
             onChangeSpeechRate={setSpeechRate}
@@ -52,6 +76,8 @@ export function App() {
 
         {activeTab === 'list' && (
           <WordListView
+            key={progress.selectedLevel}
+            selectedLevel={progress.selectedLevel}
             masteredSet={masteredSet}
             speechRate={progress.speechRate}
             showKatakana={progress.showKatakana}
@@ -61,9 +87,11 @@ export function App() {
 
         {activeTab === 'progress' && (
           <ProgressView
+            selectedLevel={progress.selectedLevel}
             masteredSet={masteredSet}
             todayCount={todayCount}
             totalPracticeCount={progress.totalPracticeCount}
+            onSelectLevel={handleSelectLevel}
             onResetProgress={resetProgress}
           />
         )}

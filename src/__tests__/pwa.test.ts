@@ -36,7 +36,7 @@ describe('PWA（ホーム画面アイコン・オフライン対応）設定の�
       icons: Array<{ src: string; sizes: string; type: string }>;
     };
 
-    expect(manifest.name).toBe('中学1年 英会話トレーニング');
+    expect(manifest.name).toBe('英会話ステップアップトレーニング（Lv.1〜Lv.5）');
     expect(manifest.start_url).toBe('./');
     expect(manifest.display).toBe('standalone');
     expect(Array.isArray(manifest.icons)).toBe(true);

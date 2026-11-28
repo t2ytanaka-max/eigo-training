@@ -1,6 +1,6 @@
-import type { LearningProgress, SpeechRate } from '../types';
+import type { LearningProgress, LevelId, SpeechRate } from '../types';
 
-/** ローカルストレージの保存キー */
+/** ローカルストレージの保存キー（既存ユーザーの履歴を引き継ぐため維持） */
 export const STORAGE_KEY = 'eigo_beginner_progress_v1';
 
 /** 学習履歴の初期値 */
@@ -11,6 +11,7 @@ export const DEFAULT_PROGRESS: LearningProgress = {
   totalPracticeCount: 0,
   speechRate: 1.0,
   showKatakana: true,
+  selectedLevel: 1,
 };
 
 /**
@@ -27,6 +28,10 @@ function isValidSpeechRate(value: unknown): value is SpeechRate {
   return value === 1.0 || value === 0.75;
 }
 
+function isValidLevel(value: unknown): value is LevelId {
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
+}
+
 function isNumberRecord(value: unknown): value is Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
@@ -36,6 +41,7 @@ function isNumberRecord(value: unknown): value is Record<string, number> {
 
 /**
  * ローカルストレージから学習履歴を安全に読み込む
+ * ※旧バージョン（selectedLevel 未保存）の履歴もそのまま引き継ぐ
  */
 export function loadProgress(): LearningProgress {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -72,6 +78,9 @@ export function loadProgress(): LearningProgress {
     const speechRate = isValidSpeechRate(parsed.speechRate) ? parsed.speechRate : DEFAULT_PROGRESS.speechRate;
     const showKatakana =
       typeof parsed.showKatakana === 'boolean' ? parsed.showKatakana : DEFAULT_PROGRESS.showKatakana;
+    const selectedLevel = isValidLevel(parsed.selectedLevel)
+      ? parsed.selectedLevel
+      : DEFAULT_PROGRESS.selectedLevel;
 
     return {
       masteredIds: Array.from(new Set(masteredIds)),
@@ -80,6 +89,7 @@ export function loadProgress(): LearningProgress {
       totalPracticeCount,
       speechRate,
       showKatakana,
+      selectedLevel,
     };
   } catch {
     return { ...DEFAULT_PROGRESS };

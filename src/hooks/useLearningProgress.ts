@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LearningProgress, SpeechRate } from '../types';
+import type { LearningProgress, LevelId, SpeechRate } from '../types';
 import {
   clearProgress,
   DEFAULT_PROGRESS,
@@ -79,6 +79,14 @@ export function useLearningProgress() {
     });
   }, []);
 
+  /** 選択中のレベル（Lv.1〜Lv.5）を切り替える */
+  const setSelectedLevel = useCallback((selectedLevel: LevelId) => {
+    setProgress((prev) => ({
+      ...prev,
+      selectedLevel,
+    }));
+  }, []);
+
   /** 音声再生速度を更新する */
   const setSpeechRate = useCallback((speechRate: SpeechRate) => {
     setProgress((prev) => ({
@@ -113,6 +121,7 @@ export function useLearningProgress() {
     markMastered,
     markAgain,
     toggleMastered,
+    setSelectedLevel,
     setSpeechRate,
     toggleKatakana,
     resetProgress,

@@ -1,26 +1,41 @@
 import { useState } from 'react';
-import { Award, CalendarCheck, Flame, Trash2 } from 'lucide-react';
-import { PHRASES, VERB_CATEGORIES } from '../data/phrases';
+import { Award, CalendarCheck, Flame, Layers, Trash2 } from 'lucide-react';
+import {
+  getCategoriesByLevel,
+  getPhrasesByLevel,
+  LEVEL_METAS,
+  LEVEL_META_MAP,
+  PHRASES,
+} from '../data/phrases';
+import type { LevelId } from '../types';
 
 interface ProgressViewProps {
+  selectedLevel: LevelId;
   masteredSet: Set<number>;
   todayCount: number;
   totalPracticeCount: number;
+  onSelectLevel: (level: LevelId) => void;
   onResetProgress: () => void;
 }
 
-/** 「進捗」画面：習得率・本日の練習回数・基本動詞ごとの達成状況・リセット機能を表示 */
+/** 「進捗」画面：全5レベルの習得率・レベル別進捗・テーマ別達成状況・リセット機能を表示 */
 export function ProgressView({
+  selectedLevel,
   masteredSet,
   todayCount,
   totalPracticeCount,
+  onSelectLevel,
   onResetProgress,
 }: ProgressViewProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   const totalCount = PHRASES.length;
-  const masteredCount = masteredSet.size;
+  const masteredCount = PHRASES.filter((phrase) => masteredSet.has(phrase.id)).length;
   const percentage = totalCount > 0 ? Math.round((masteredCount / totalCount) * 100) : 0;
+
+  const currentLevelMeta = LEVEL_META_MAP[selectedLevel];
+  const currentLevelPhrases = getPhrasesByLevel(selectedLevel);
+  const currentLevelCategories = getCategoriesByLevel(selectedLevel);
 
   const handleConfirmReset = () => {
     onResetProgress();
@@ -34,7 +49,7 @@ export function ProgressView({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Award className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-            <h2 className="text-base font-extrabold text-slate-900">全体の習得状況</h2>
+            <h2 className="text-base font-extrabold text-slate-900">全レベルの習得状況</h2>
           </div>
           <span className="text-2xl font-extrabold text-indigo-700">{percentage}%</span>
         </div>
@@ -83,31 +98,97 @@ export function ProgressView({
         </div>
       </div>
 
-      {/* 基本動詞ごとの習得状況 */}
+      {/* レベル別の進捗（Lv.1〜Lv.5） */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-base font-extrabold text-slate-900">基本動詞ごとの進捗</h2>
-        <div className="mt-4 space-y-3.5">
-          {VERB_CATEGORIES.map((category) => {
-            const verbPhrases = PHRASES.filter((phrase) => phrase.verb === category.verb);
-            const verbMastered = verbPhrases.filter((phrase) => masteredSet.has(phrase.id)).length;
-            const verbTotal = verbPhrases.length;
-            const verbPct = verbTotal > 0 ? Math.round((verbMastered / verbTotal) * 100) : 0;
+        <div className="flex items-center gap-2">
+          <Layers className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+          <h2 className="text-base font-extrabold text-slate-900">レベル別の進捗</h2>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          タップするとそのレベルのテーマ別進捗に切り替わります。
+        </p>
+
+        <div className="mt-4 space-y-2.5">
+          {LEVEL_METAS.map((meta) => {
+            const levelPhrases = getPhrasesByLevel(meta.level);
+            const levelMastered = levelPhrases.filter((phrase) =>
+              masteredSet.has(phrase.id),
+            ).length;
+            const levelTotal = levelPhrases.length;
+            const levelPct = levelTotal > 0 ? Math.round((levelMastered / levelTotal) * 100) : 0;
+            const isSelected = selectedLevel === meta.level;
 
             return (
-              <div key={category.verb}>
+              <button
+                key={meta.level}
+                type="button"
+                onClick={() => onSelectLevel(meta.level)}
+                aria-pressed={isSelected}
+                className={`w-full rounded-2xl border p-3 text-left transition ${
+                  isSelected
+                    ? 'border-indigo-300 bg-indigo-50/60'
+                    : 'border-slate-100 bg-slate-50/70 hover:bg-slate-100/70'
+                }`}
+              >
+                <div className="mb-1.5 flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-slate-900">
+                      {meta.shortLabel} {meta.title}
+                    </span>
+                    {isSelected && (
+                      <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        選択中
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-slate-700">
+                    {levelMastered} / {levelTotal}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
+                    style={{ width: `${levelPct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 選択中レベルのテーマ別進捗 */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-base font-extrabold text-slate-900">
+          {currentLevelMeta.shortLabel}（{currentLevelMeta.title}）のテーマ別進捗
+        </h2>
+        <div className="mt-4 space-y-3.5">
+          {currentLevelCategories.map((category) => {
+            const categoryPhrases = currentLevelPhrases.filter(
+              (phrase) => phrase.category === category.id,
+            );
+            const categoryMastered = categoryPhrases.filter((phrase) =>
+              masteredSet.has(phrase.id),
+            ).length;
+            const categoryTotal = categoryPhrases.length;
+            const categoryPct =
+              categoryTotal > 0 ? Math.round((categoryMastered / categoryTotal) * 100) : 0;
+
+            return (
+              <div key={category.id}>
                 <div className="mb-1 flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-slate-900">{category.verb}</span>
+                    <span className="font-extrabold text-slate-900">{category.label}</span>
                     <span className="text-xs text-slate-500">{category.meaning}</span>
                   </div>
                   <span className="text-xs font-bold text-slate-700">
-                    {verbMastered} / {verbTotal}
+                    {categoryMastered} / {categoryTotal}
                   </span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${category.barClass}`}
-                    style={{ width: `${verbPct}%` }}
+                    style={{ width: `${categoryPct}%` }}
                   />
                 </div>
               </div>

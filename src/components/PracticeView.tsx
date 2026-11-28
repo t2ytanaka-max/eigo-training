@@ -1,21 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Check,
   Eye,
   EyeOff,
+  MessageCircle,
   RotateCcw,
   Shuffle,
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { PHRASES, VERB_META_MAP } from '../data/phrases';
-import type { Phrase, SpeechRate } from '../types';
+import {
+  CATEGORY_META_MAP,
+  getPhrasesByLevel,
+  LEVEL_META_MAP,
+} from '../data/phrases';
+import type { LevelId, Phrase, SpeechRate } from '../types';
 import { isSpeechSupported, speakEnglish, stopSpeech } from '../utils/speech';
 
 interface PracticeViewProps {
+  selectedLevel: LevelId;
   masteredSet: Set<number>;
   speechRate: SpeechRate;
   showKatakana: boolean;
+  onSelectLevel: (level: LevelId) => void;
   onMarkMastered: (phraseId: number) => void;
   onMarkAgain: (phraseId: number) => void;
   onChangeSpeechRate: (rate: SpeechRate) => void;
@@ -23,6 +31,7 @@ interface PracticeViewProps {
 }
 
 type PracticeMode = 'unmastered' | 'all';
+type SpeakingTarget = 'prompt' | 'answer' | null;
 
 /** 配列をランダムに並び替える（Fisher-Yates法） */
 function shuffleIds(ids: number[]): number[] {
@@ -34,29 +43,34 @@ function shuffleIds(ids: number[]): number[] {
   return next;
 }
 
-/** 「本日の練習」画面：日本語を見て声に出し、英語と音声を確認して反復するメインカード */
+/** 「本日の練習」画面：選択中レベルのフレーズを声に出して反復練習するメインカード */
 export function PracticeView({
+  selectedLevel,
   masteredSet,
   speechRate,
   showKatakana,
+  onSelectLevel,
   onMarkMastered,
   onMarkAgain,
   onChangeSpeechRate,
   onToggleKatakana,
 }: PracticeViewProps) {
+  const levelPhrases = useMemo(() => getPhrasesByLevel(selectedLevel), [selectedLevel]);
+  const levelMeta = LEVEL_META_MAP[selectedLevel];
+
   const unmasteredIds = useMemo(
-    () => PHRASES.filter((phrase) => !masteredSet.has(phrase.id)).map((phrase) => phrase.id),
-    [masteredSet],
+    () => levelPhrases.filter((phrase) => !masteredSet.has(phrase.id)).map((phrase) => phrase.id),
+    [levelPhrases, masteredSet],
   );
 
   const [mode, setMode] = useState<PracticeMode>(() =>
     unmasteredIds.length > 0 ? 'unmastered' : 'all',
   );
   const [queue, setQueue] = useState<number[]>(() =>
-    unmasteredIds.length > 0 ? unmasteredIds : PHRASES.map((phrase) => phrase.id),
+    unmasteredIds.length > 0 ? unmasteredIds : levelPhrases.map((phrase) => phrase.id),
   );
   const [isEnglishVisible, setIsEnglishVisible] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speakingTarget, setSpeakingTarget] = useState<SpeakingTarget>(null);
 
   const speechSupported = useMemo(() => isSpeechSupported(), []);
 
@@ -68,42 +82,42 @@ export function PracticeView({
 
   const phraseMap = useMemo(() => {
     const map = new Map<number, Phrase>();
-    for (const phrase of PHRASES) {
+    for (const phrase of levelPhrases) {
       map.set(phrase.id, phrase);
     }
     return map;
-  }, []);
+  }, [levelPhrases]);
 
   const currentPhrase = queue.length > 0 ? phraseMap.get(queue[0]) ?? null : null;
 
   /** 練習モード（未習得のみ / すべて復習）を切り替える */
   const handleSwitchMode = (nextMode: PracticeMode) => {
     stopSpeech();
-    setIsSpeaking(false);
+    setSpeakingTarget(null);
     setIsEnglishVisible(false);
     setMode(nextMode);
     if (nextMode === 'unmastered') {
       setQueue(unmasteredIds);
     } else {
-      setQueue(PHRASES.map((phrase) => phrase.id));
+      setQueue(levelPhrases.map((phrase) => phrase.id));
     }
   };
 
   /** 出題順をシャッフルする */
   const handleShuffle = () => {
     stopSpeech();
-    setIsSpeaking(false);
+    setSpeakingTarget(null);
     setIsEnglishVisible(false);
     setQueue((prev) => shuffleIds(prev));
   };
 
   /** 英語の音声を再生する */
-  const handleSpeak = (text: string) => {
+  const handleSpeak = (target: Exclude<SpeakingTarget, null>, text: string) => {
     speakEnglish(text, {
       rate: speechRate,
-      onStart: () => setIsSpeaking(true),
-      onEnd: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
+      onStart: () => setSpeakingTarget(target),
+      onEnd: () => setSpeakingTarget(null),
+      onError: () => setSpeakingTarget(null),
     });
   };
 
@@ -113,7 +127,7 @@ export function PracticeView({
       return;
     }
     stopSpeech();
-    setIsSpeaking(false);
+    setSpeakingTarget(null);
     setIsEnglishVisible(false);
     onMarkAgain(currentPhrase.id);
     setQueue((prev) => {
@@ -130,7 +144,7 @@ export function PracticeView({
       return;
     }
     stopSpeech();
-    setIsSpeaking(false);
+    setSpeakingTarget(null);
     setIsEnglishVisible(false);
     onMarkMastered(currentPhrase.id);
     setQueue((prev) => {
@@ -144,7 +158,8 @@ export function PracticeView({
     });
   };
 
-  const verbMeta = currentPhrase ? VERB_META_MAP[currentPhrase.verb] : null;
+  const categoryMeta = currentPhrase ? CATEGORY_META_MAP[currentPhrase.category] : null;
+  const nextLevel = selectedLevel < 5 ? ((selectedLevel + 1) as LevelId) : null;
 
   return (
     <section aria-label="本日の練習" className="space-y-4">
@@ -171,7 +186,7 @@ export function PracticeView({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            すべて復習（全{PHRASES.length}問）
+            すべて復習（全{levelPhrases.length}問）
           </button>
         </div>
 
@@ -187,25 +202,45 @@ export function PracticeView({
       </div>
 
       {/* 全問習得時のお祝いカード */}
-      {!currentPhrase || !verbMeta ? (
+      {!currentPhrase || !categoryMeta ? (
         <div className="animate-fade-in rounded-3xl border border-emerald-200 bg-white p-6 text-center shadow-sm sm:p-8">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
             <Sparkles className="h-8 w-8" aria-hidden="true" />
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-            素晴らしい！全{PHRASES.length}フレーズを覚えました！
+            素晴らしい！{levelMeta.shortLabel}（全{levelPhrases.length}フレーズ）を覚えました！
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            基本動詞を使った短文をすべて習得しました。声に出して定着させるため、何度でも復習できます。
+            {nextLevel
+              ? `「${levelMeta.title}」をすべて習得しました。次のレベルに進むか、今のレベルをもう一度復習できます。`
+              : '全5レベルを最後までやり切りました！日常会話の定着に向けて何度でも復習できます。'}
           </p>
-          <button
-            type="button"
-            onClick={() => handleSwitchMode('all')}
-            className="mt-6 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98]"
-          >
-            <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            <span>すべて復習する</span>
-          </button>
+
+          <div className="mt-6 space-y-3">
+            {nextLevel && (
+              <button
+                type="button"
+                onClick={() => onSelectLevel(nextLevel)}
+                className="inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98]"
+              >
+                <span>次のレベル（Lv.{nextLevel}）へ進む</span>
+                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('all')}
+              className={`inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold transition active:scale-[0.98] ${
+                nextLevel
+                  ? 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700'
+              }`}
+            >
+              <RotateCcw className="h-5 w-5" aria-hidden="true" />
+              <span>すべて復習する</span>
+            </button>
+          </div>
         </div>
       ) : (
         /* メインカード（出題エリア） */
@@ -213,12 +248,13 @@ export function PracticeView({
           key={`${currentPhrase.id}-${mode}`}
           className="animate-fade-in rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-7"
         >
-          {/* カード上部：基本動詞バッジ・進捗・カタカナ表示トグル */}
+          {/* カード上部：カテゴリバッジ・進捗・カタカナ表示トグル */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${verbMeta.badgeClass}`}
+              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${categoryMeta.badgeClass}`}
             >
-              基本動詞: {verbMeta.verb}（{verbMeta.meaning}）
+              {selectedLevel === 1 ? '基本動詞: ' : ''}
+              {categoryMeta.label}（{categoryMeta.meaning}）
             </span>
 
             <div className="flex items-center gap-2">
@@ -241,10 +277,50 @@ export function PracticeView({
             </div>
           </div>
 
+          {/* Lv.5 専用：相手のセリフボックス */}
+          {currentPhrase.prompt && (
+            <div className="mt-5 rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-violet-700">
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>{currentPhrase.prompt.speaker}のセリフ</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="相手の英語音声を再生"
+                  disabled={!speechSupported}
+                  onClick={() => handleSpeak('prompt', currentPhrase.prompt!.english)}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold transition active:scale-[0.98] disabled:opacity-40 ${
+                    speakingTarget === 'prompt'
+                      ? 'border-violet-700 bg-violet-700 text-white'
+                      : 'border-violet-200 bg-white text-violet-700 hover:bg-violet-100'
+                  }`}
+                >
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  <span>{speakingTarget === 'prompt' ? '再生中...' : '相手の声を聞く'}</span>
+                </button>
+              </div>
+
+              <p className="mt-2.5 text-lg font-extrabold text-slate-900 sm:text-xl">
+                {currentPhrase.prompt.english}
+              </p>
+              {showKatakana && (
+                <p className="mt-0.5 text-xs font-medium text-slate-600">
+                  {currentPhrase.prompt.katakana}
+                </p>
+              )}
+              <p className="mt-1 text-xs font-semibold text-slate-600">
+                （意味：{currentPhrase.prompt.japanese}）
+              </p>
+            </div>
+          )}
+
           {/* 日本語フレーズ（大きく表示） */}
           <div className="mt-6 text-center">
             <p className="text-xs font-bold tracking-wide text-indigo-600">
-              英語で声に出してみよう
+              {currentPhrase.prompt
+                ? 'あなたの返答を英語で声に出してみよう'
+                : '英語で声に出してみよう'}
             </p>
             <h2 className="mt-2 text-2xl font-extrabold leading-snug text-slate-900 sm:text-3xl">
               {currentPhrase.japanese}
@@ -287,19 +363,19 @@ export function PracticeView({
                   <button
                     type="button"
                     aria-label="英語の音声を再生"
-                    onClick={() => handleSpeak(currentPhrase.english)}
+                    onClick={() => handleSpeak('answer', currentPhrase.english)}
                     disabled={!speechSupported}
                     className={`flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl border-2 px-5 py-3 text-base font-extrabold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
-                      isSpeaking
+                      speakingTarget === 'answer'
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-indigo-200 bg-white text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50'
                     }`}
                   >
                     <Volume2
-                      className={`h-5 w-5 ${isSpeaking ? 'animate-pulse' : ''}`}
+                      className={`h-5 w-5 ${speakingTarget === 'answer' ? 'animate-pulse' : ''}`}
                       aria-hidden="true"
                     />
-                    <span>{isSpeaking ? '再生中...' : '音声を聞く'}</span>
+                    <span>{speakingTarget === 'answer' ? '再生中...' : '音声を聞く'}</span>
                   </button>
 
                   <div className="flex items-center justify-center gap-2">
@@ -311,7 +387,7 @@ export function PracticeView({
                       className={`min-h-[36px] rounded-xl px-3 py-1 text-xs font-bold transition ${
                         speechRate === 1.0
                           ? 'bg-slate-800 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                       }`}
                     >
                       ふつう 1.0x
@@ -323,7 +399,7 @@ export function PracticeView({
                       className={`min-h-[36px] rounded-xl px-3 py-1 text-xs font-bold transition ${
                         speechRate === 0.75
                           ? 'bg-slate-800 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                       }`}
                     >
                       ゆっくり 0.75x

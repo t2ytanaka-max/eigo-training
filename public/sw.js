@@ -1,5 +1,5 @@
 // オフラインでも動作させるための Service Worker
-const CACHE_NAME = 'eigo-training-cache-v1';
+const CACHE_NAME = 'eigo-training-cache-v2';
 
 const PRECACHE_URLS = [
   './',

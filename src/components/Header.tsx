@@ -1,11 +1,12 @@
 import { BarChart3, BookOpen, List } from 'lucide-react';
-import type { TabId } from '../types';
+import type { LevelId, TabId } from '../types';
 
 interface HeaderProps {
   activeTab: TabId;
   onChangeTab: (tab: TabId) => void;
-  masteredCount: number;
-  totalCount: number;
+  selectedLevel: LevelId;
+  levelMasteredCount: number;
+  levelTotalCount: number;
 }
 
 const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
@@ -15,19 +16,27 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 ];
 
 /** アプリ上部のスティッキーヘッダーと3タブナビゲーション */
-export function Header({ activeTab, onChangeTab, masteredCount, totalCount }: HeaderProps) {
+export function Header({
+  activeTab,
+  onChangeTab,
+  selectedLevel,
+  levelMasteredCount,
+  levelTotalCount,
+}: HeaderProps) {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto max-w-lg px-4 pt-3 pb-2">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              中学1年 英会話トレーニング
+              英会話ステップアップ
             </h1>
-            <p className="text-xs text-slate-500">基本動詞を声に出して反復練習</p>
+            <p className="text-xs text-slate-500">
+              中学1年基礎から日常会話まで（Lv.1〜Lv.5）
+            </p>
           </div>
           <div className="shrink-0 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
-            {masteredCount} / {totalCount} 習得
+            Lv.{selectedLevel} {levelMasteredCount} / {levelTotalCount}
           </div>
         </div>
 
