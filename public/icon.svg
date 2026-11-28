@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#3730a3" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- 白い会話の吹き出し -->
+  <rect x="108" y="124" width="296" height="214" rx="56" fill="#ffffff" />
+  <path d="M168 328 L142 394 L224 334 Z" fill="#ffffff" />
+  <!-- 中央の「A」モチーフ -->
+  <path
+    d="M256 170 L204 294 M256 170 L308 294 M222 254 L290 254"
+    fill="none"
+    stroke="#4f46e5"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

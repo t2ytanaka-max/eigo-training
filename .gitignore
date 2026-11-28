@@ -1,0 +1,9 @@
+# 依存パッケージとビルド成果物
+node_modules/
+dist/
+.vite/
+
+# ローカル環境ファイル・OS固有ファイル
+*.local
+.DS_Store
+Thumbs.db
